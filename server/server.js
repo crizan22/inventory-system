@@ -1,50 +1,109 @@
+
+import "dotenv/config";
 import express from "express";
 import cors from "cors";
-import Database from "better-sqlite3";
+import pg from "pg";
+
+const { Pool } = pg;
 
 const app = express();
+
 app.use(cors());
 app.use(express.json());
 
-const db = new Database("inventory.db");
-
-db.exec(`
-  CREATE TABLE IF NOT EXISTS items (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL,
-    quantity INTEGER NOT NULL DEFAULT 0,
-    price REAL NOT NULL DEFAULT 0
-  )
-`);
-
-// READ: get all items
-app.get("/api/items", (req, res) => {
-  const items = db.prepare("SELECT * FROM items ORDER BY id DESC").all();
-  res.json(items);
+// Connect to Supabase PostgreSQL
+const db = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: {
+    rejectUnauthorized: false,
+  },
 });
 
-// CREATE: add an item
-app.post("/api/items", (req, res) => {
-  const { name, quantity, price } = req.body;
-  db.prepare("INSERT INTO items (name, quantity, price) VALUES (?, ?, ?)")
-    .run(name, Number(quantity) || 0, Number(price) || 0);
-  res.status(201).json({ success: true });
+// Test database connection
+db.connect()
+  .then((client) => {
+    console.log("Connected to Supabase PostgreSQL!");
+    client.release();
+  })
+  .catch((error) => {
+    console.error("Database connection failed:", error.message);
+  });
+
+// READ: Get all items
+app.get("/api/items", async (req, res) => {
+  try {
+    const result = await db.query(
+      "SELECT * FROM items ORDER BY id DESC"
+    );
+
+    res.json(result.rows);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Failed to fetch items" });
+  }
 });
 
-// UPDATE: edit an item
-app.put("/api/items/:id", (req, res) => {
-  const { name, quantity, price } = req.body;
-  db.prepare("UPDATE items SET name = ?, quantity = ?, price = ? WHERE id = ?")
-    .run(name, Number(quantity) || 0, Number(price) || 0, req.params.id);
-  res.json({ success: true });
+// CREATE: Add an item
+app.post("/api/items", async (req, res) => {
+  try {
+    const { name, quantity, price } = req.body;
+
+    const result = await db.query(
+      `INSERT INTO items (name, quantity, price)
+       VALUES ($1, $2, $3)
+       RETURNING *`,
+      [name, Number(quantity) || 0, Number(price) || 0]
+    );
+
+    res.status(201).json(result.rows[0]);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Failed to add item" });
+  }
 });
 
-// DELETE: remove an item
-app.delete("/api/items/:id", (req, res) => {
-  db.prepare("DELETE FROM items WHERE id = ?").run(req.params.id);
-  res.json({ success: true });
+// UPDATE: Edit an item
+app.put("/api/items/:id", async (req, res) => {
+  try {
+    const { name, quantity, price } = req.body;
+
+    const result = await db.query(
+      `UPDATE items
+       SET name = $1, quantity = $2, price = $3
+       WHERE id = $4
+       RETURNING *`,
+      [name, Number(quantity) || 0, Number(price) || 0, req.params.id]
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({ error: "Item not found" });
+    }
+
+    res.json(result.rows[0]);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Failed to update item" });
+  }
 });
 
+// DELETE: Remove an item
+app.delete("/api/items/:id", async (req, res) => {
+  try {
+    const result = await db.query(
+      "DELETE FROM items WHERE id = $1 RETURNING *",
+      [req.params.id]
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({ error: "Item not found" });
+    }
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Failed to delete item" });
+  }
+});
 const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () => {
