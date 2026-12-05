@@ -11,7 +11,6 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// Connect to Supabase PostgreSQL
 const db = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: {
@@ -19,7 +18,7 @@ const db = new Pool({
   },
 });
 
-// Test database connection
+
 db.connect()
   .then((client) => {
     console.log("Connected to Supabase PostgreSQL!");
@@ -29,7 +28,7 @@ db.connect()
     console.error("Database connection failed:", error.message);
   });
 
-// READ: Get all items
+
 app.get("/api/items", async (req, res) => {
   try {
     const result = await db.query(
@@ -43,7 +42,7 @@ app.get("/api/items", async (req, res) => {
   }
 });
 
-// CREATE: Add an item
+
 app.post("/api/items", async (req, res) => {
   try {
     const { name, quantity, price } = req.body;
@@ -62,7 +61,7 @@ app.post("/api/items", async (req, res) => {
   }
 });
 
-// UPDATE: Edit an item
+
 app.put("/api/items/:id", async (req, res) => {
   try {
     const { name, quantity, price } = req.body;
@@ -86,7 +85,7 @@ app.put("/api/items/:id", async (req, res) => {
   }
 });
 
-// DELETE: Remove an item
+
 app.delete("/api/items/:id", async (req, res) => {
   try {
     const result = await db.query(
