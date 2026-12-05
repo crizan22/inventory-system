@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import "./App.css";
 
+const API_URL = import.meta.env.VITE_API_URL;
+
 const emptyForm = { name: "", quantity: "", price: "" };
 
 export default function App() {
@@ -8,7 +10,7 @@ export default function App() {
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   async function loadItems() {
-    const res = await fetch("/api/items");
+    const res = await fetch(`${API_URL}/api/items`);
     setItems(await res.json());
   }
 
@@ -23,7 +25,9 @@ export default function App() {
     e.preventDefault();
     if (!form.name.trim()) return;
 
-    const url = editingId ? `/api/items/${editingId}` : "/api/items";
+    const url = editingId
+      ? `${API_URL}/api/items/${editingId}`
+      : `${API_URL}/api/items`;
     await fetch(url, {
       method: editingId ? "PUT" : "POST",
       headers: { "Content-Type": "application/json" },
@@ -47,7 +51,7 @@ export default function App() {
 
   async function handleDelete(id) {
     if (!confirm("Delete this item?")) return;
-    await fetch(`/api/items/${id}`, { method: "DELETE" });
+    await fetch(`${API_URL}/api/items/${id}`, { method: "DELETE" });
     loadItems();
   }
   const totalValue = items.reduce((sum, i) => sum + i.quantity * i.price, 0);
